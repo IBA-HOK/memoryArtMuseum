@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ドラッグ＆ドロップ 図形お絵かき</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>お絵描きプロトタイプ</h1>
+    <div class="controls">
+      <button id="undoBtn">Undo (残: <span id="undoCount">3</span>)</button>
+      <button id="downloadBtn">JPEGでダウンロード</button>
+      <button id="regenBtn">パレットを再生成</button>
+      <div id="sizeControl" style="display:none; align-items:center; gap:8px; margin-left:12px;">
+        <label for="sizeSlider">サイズ</label>
+        <input id="sizeSlider" type="range" min="20" max="300" value="80">
+        <span id="sizeValue">80</span>px
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="canvasContainer">
+      <div id="canvas" tabindex="0" aria-label="配置用キャンバス" ></div>
+    </section>
+
+    <aside id="paletteContainer">
+      <h2>ランダム図形パレット</h2>
+      <div id="palette"></div>
+    </aside>
+  </main>
+
+  <footer>
+    <p>図形を下からドラッグして上のキャンバスにドロップしてください。Undoは3回まで。</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
