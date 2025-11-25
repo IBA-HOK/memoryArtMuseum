@@ -85,6 +85,8 @@
 
       // pointer drag start from swatches
       sw.addEventListener('pointerdown', (e)=>{
+        if (!e.isPrimary) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
         startDragFromSwatch(e, {type,size,color});
       });
@@ -93,6 +95,7 @@
 
   // create helper element that follows pointer
   function startDragFromSwatch(e, shapeSpec){
+    const pointerId = e.pointerId ?? Date.now();
     const helper = document.createElement('div');
     helper.className = 'dragging-helper';
     helper.style.width = `${shapeSpec.size}px`;
@@ -124,31 +127,52 @@
     }
 
     document.body.appendChild(helper);
+    document.body.classList.add('dragging-touch-block');
 
-    function move(e){
-      helper.style.left = e.clientX + 'px';
-      helper.style.top = e.clientY + 'px';
-    }
-    move(e);
+    const updatePosition = (evt) => {
+      helper.style.left = evt.clientX + 'px';
+      helper.style.top = evt.clientY + 'px';
+    };
+    updatePosition(e);
 
-    function up(ev){
-      document.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerup', up);
+    const move = (evt) => {
+      if (evt.pointerId !== pointerId) return;
+      evt.preventDefault();
+      updatePosition(evt);
+    };
 
-      // check if dropped inside canvas
+    const up = (evt) => {
+      if (evt.pointerId !== pointerId) return;
+      finishDrag(evt);
+    };
+
+    const cancel = (evt) => {
+      if (evt.pointerId !== pointerId) return;
+      cleanupDrag();
+    };
+
+    document.addEventListener('pointermove', move, { passive: false });
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', cancel);
+
+    function finishDrag(evt){
       const rect = canvasEl.getBoundingClientRect();
-      if(ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom){
-        // add to canvas at that relative position
-        const x = ev.clientX - rect.left - shapeSpec.size/2;
-        const y = ev.clientY - rect.top - shapeSpec.size/2;
+      const inside = evt.clientX >= rect.left && evt.clientX <= rect.right && evt.clientY >= rect.top && evt.clientY <= rect.bottom;
+      cleanupDrag();
+      if(inside){
+        const x = evt.clientX - rect.left - shapeSpec.size/2;
+        const y = evt.clientY - rect.top - shapeSpec.size/2;
         placeShapeOnCanvas(Object.assign({}, shapeSpec, {x,y}));
       }
-
-      helper.remove();
     }
 
-    document.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', up);
+    function cleanupDrag(){
+      document.body.classList.remove('dragging-touch-block');
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointercancel', cancel);
+      helper.remove();
+    }
   }
 
   function placeShapeOnCanvas(spec){
@@ -172,8 +196,10 @@
   // select the newly placed shape and show size slider for immediate adjustment
   state.suppressNextDeselect = true;
   selectPlacedShape(shape.id);
-    // focus slider so keyboard users can change value immediately
-    try { sizeSlider.focus(); } catch(e){}
+    // focus slider on desktop keyboards only
+    if (!window.matchMedia('(pointer: coarse)').matches) {
+      try { sizeSlider.focus(); } catch(e){}
+    }
   }
 
   function renderPlacedShape(shape){
@@ -249,24 +275,29 @@
     sizeSlider.value = shp.w;
     sizeValue.textContent = shp.w;
 
-    // position the control near the shape: below it by 8px, horizontally centered on the shape
-    // use requestAnimationFrame to ensure layout updated and we can measure control size
-    requestAnimationFrame(()=>{
-      const canvasRect = canvasEl.getBoundingClientRect();
-      const ctrlRect = sizeControl.getBoundingClientRect();
-      let left = canvasRect.left + shp.x + shp.w/2;
-      let top = canvasRect.top + shp.y + shp.h + 8; // below shape
-      // if control would overflow bottom of viewport, place it above the shape
-      if(top + ctrlRect.height > window.innerHeight - 8){
-        top = canvasRect.top + shp.y - ctrlRect.height - 8;
-      }
-      // clamp left so the control stays visible horizontally
-      const minLeft = ctrlRect.width/2 + 8;
-      const maxLeft = window.innerWidth - ctrlRect.width/2 - 8;
-      left = Math.max(minLeft, Math.min(maxLeft, left));
-      sizeControl.style.left = (left + window.scrollX) + 'px';
-      sizeControl.style.top = (top + window.scrollY) + 'px';
-    });
+    const shouldFloatNearShape = !window.matchMedia('(max-width: 540px)').matches;
+    if (shouldFloatNearShape) {
+      sizeControl.style.bottom = '';
+      // position the control near the shape: below it by 8px, horizontally centered on the shape
+      requestAnimationFrame(()=>{
+        const canvasRect = canvasEl.getBoundingClientRect();
+        const ctrlRect = sizeControl.getBoundingClientRect();
+        let left = canvasRect.left + shp.x + shp.w/2;
+        let top = canvasRect.top + shp.y + shp.h + 8; // below shape
+        if(top + ctrlRect.height > window.innerHeight - 8){
+          top = canvasRect.top + shp.y - ctrlRect.height - 8;
+        }
+        const minLeft = ctrlRect.width/2 + 8;
+        const maxLeft = window.innerWidth - ctrlRect.width/2 - 8;
+        left = Math.max(minLeft, Math.min(maxLeft, left));
+        sizeControl.style.left = (left + window.scrollX) + 'px';
+        sizeControl.style.top = (top + window.scrollY) + 'px';
+      });
+    } else {
+      sizeControl.style.top = '';
+      sizeControl.style.left = '';
+      sizeControl.style.bottom = '16px';
+    }
   }
 
   // clicking outside canvas deselects (but don't hide immediately after placement)
