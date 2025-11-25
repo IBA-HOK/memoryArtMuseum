@@ -3,39 +3,109 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ドラッグ＆ドロップ 図形お絵かき</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>Memory Art Museum</title>
+  <link rel="stylesheet" href="home.css" />
 </head>
 <body>
   <header>
-    <h1>お絵描きプロトタイプ</h1>
-    <div class="controls">
-      <button id="undoBtn">Undo (残: <span id="undoCount">3</span>)</button>
-      <button id="downloadBtn">JPEGでダウンロード</button>
-      <button id="regenBtn">パレットを再生成</button>
-      <div id="sizeControl" style="display:none; align-items:center; gap:8px; margin-left:12px;">
-        <label for="sizeSlider">サイズ</label>
-        <input id="sizeSlider" type="range" min="20" max="300" value="80">
-        <span id="sizeValue">80</span>px
-      </div>
+    <div>
+      <p class="eyebrow">Memory Art Museum</p>
+      <h1>ペイント体験ハブ</h1>
+      <p class="lede">下のリストから体験を選ぶと、右側のビューワに表示されます。URLパラメータ <code>?view=ID</code> で直接アクセスも可能です。</p>
     </div>
   </header>
 
-  <main>
-    <section id="canvasContainer">
-      <div id="canvas" tabindex="0" aria-label="配置用キャンバス" ></div>
+  <main class="hub-main">
+    <section class="routes-panel">
+      <div class="panel-head">
+        <div>
+          <h2>体験一覧</h2>
+          <p class="hint">paintフォルダにHTMLを追加し、<code>paint/routes.js</code> に追記するとリンクが自動生成されます。</p>
+          <p class="hint">URL に <code>?view=drag-drop</code> のように ID を渡すと、その体験ページへ即座に遷移します。</p>
+        </div>
+        <div class="panel-actions">
+          <a class="ghost-link" href="paint/routes.js" target="_blank" rel="noopener">routes.js を開く ↗</a>
+        </div>
+      </div>
+      <ul id="paintList" class="route-cards"></ul>
+      <p id="emptyMessage" class="empty-message" hidden>ルート一覧が空です。<code>paint/routes.js</code> にエントリを追加してください。</p>
     </section>
-
-    <aside id="paletteContainer">
-      <h2>ランダム図形パレット</h2>
-      <div id="palette"></div>
-    </aside>
   </main>
 
   <footer>
-    <p>図形を下からドラッグして上のキャンバスにドロップしてください。Undoは3回まで。</p>
+    <p>Memo: カードをクリックするとページ遷移します。Ctrl/Cmd+クリックで別タブでも開けます。</p>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="paint/routes.js"></script>
+  <script>
+    const paintListEl = document.getElementById('paintList');
+    const emptyMessage = document.getElementById('emptyMessage');
+
+    let routes = [];
+
+    function init() {
+      routes = Array.isArray(window.PAINT_ROUTES) ? window.PAINT_ROUTES : [];
+      if (!routes.length) {
+        emptyMessage.hidden = false;
+        return;
+      }
+      renderRouteList();
+      const initial = getRouteIdFromURL();
+      if (initial) {
+        const route = routes.find((r) => r.id === initial);
+        if (route) {
+          navigateToRoute(route, { replaceHistory: true });
+        } else {
+          emptyMessage.hidden = false;
+          emptyMessage.textContent = `ID "${initial}" の体験は見つかりません。paint/routes.js を確認してください。`;
+        }
+      }
+    }
+
+    function renderRouteList() {
+      paintListEl.innerHTML = '';
+      routes.forEach((route) => {
+        const li = document.createElement('li');
+        const link = document.createElement('a');
+        link.className = 'route-card';
+        link.href = `paint/${route.file}`;
+        link.dataset.routeId = route.id;
+        link.innerHTML = `
+          <span class="route-label">ID: ${route.id}</span>
+          <h3>${route.title}</h3>
+          <p>${route.description || '説明はまだありません。'}</p>
+          <span class="card-arrow" aria-hidden="true">→</span>
+        `;
+        link.addEventListener('click', (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+            return; // allow new-tab shortcuts
+          }
+          event.preventDefault();
+          navigateToRoute(route);
+        });
+        li.appendChild(link);
+        paintListEl.appendChild(li);
+      });
+    }
+
+    function navigateToRoute(route, { replaceHistory = false } = {}) {
+      const nextUrl = new URL(window.location);
+      nextUrl.searchParams.set('view', route.id);
+      try {
+        const method = replaceHistory ? 'replaceState' : 'pushState';
+        history[method]({ view: route.id }, '', nextUrl);
+      } catch (err) {
+        console.debug('history API not available', err);
+      }
+      window.location.href = `paint/${route.file}`;
+    }
+
+    function getRouteIdFromURL() {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('view');
+    }
+
+    init();
+  </script>
 </body>
 </html>
