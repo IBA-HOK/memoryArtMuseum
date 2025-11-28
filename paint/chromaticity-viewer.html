@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>フォルダ平均色・色度図プロッタ</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8f9fa;
+      --panel: #ffffff;
+      --border: #e0e4e8;
+      --accent: #0066cc;
+      --text: #1a1a1a;
+      --muted: #6c757d;
+      --shadow: rgba(0, 0, 0, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', 'Hiragino Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+      color: var(--text);
+      padding: 2rem;
+    }
+
+    h1, h2, h3 {
+      margin: 0 0 0.5rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    p {
+      margin: 0.25rem 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    header {
+      max-width: 960px;
+      margin: 0 auto 1.5rem;
+      text-align: center;
+    }
+
+    header p {
+      margin: 0.5rem auto 0;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 2px 8px var(--shadow), 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .card header {
+      margin: 0 0 1rem;
+      text-align: left;
+    }
+
+    .controls .hint {
+      font-size: 0.9rem;
+    }
+
+    .file-input {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.85rem 1.25rem;
+      border-radius: 8px;
+      border: 2px solid var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 1rem;
+      transition: all 150ms ease;
+      box-shadow: 0 2px 4px rgba(0, 102, 204, 0.2);
+    }
+
+    .file-input:hover {
+      background: #0052a3;
+      border-color: #0052a3;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(0, 102, 204, 0.3);
+    }
+
+    input[type="file"] {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .status-text {
+      margin-top: 1rem;
+      font-size: 0.95rem;
+      min-height: 1.5rem;
+      color: var(--accent);
+    }
+
+    .plot-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      overflow: hidden;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      background: #fafbfc;
+      cursor: grab;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .plot-wrapper:active {
+      cursor: grabbing;
+    }
+
+    canvas {
+      display: block;
+      border: none;
+      touch-action: none;
+      transform-origin: 0 0;
+    }
+
+    .plot-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .zoom-controls {
+      display: flex;
+      gap: 0.35rem;
+      align-items: center;
+    }
+
+    .zoom-btn {
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 32px;
+      height: 32px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 150ms ease;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    .zoom-btn:enabled:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 2px 4px rgba(0, 102, 204, 0.2);
+    }
+
+    .zoom-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .zoom-level {
+      font-size: 0.85rem;
+      color: var(--muted);
+      min-width: 4rem;
+      text-align: center;
+    }
+
+    button.reset {
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+      transition: all 150ms ease;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    button.reset:enabled:hover {
+      background: #f8f9fa;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .swatch {
+      width: 100%;
+      height: 36px;
+      border-radius: 6px;
+      border: 2px solid var(--border);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    .details {
+      grid-column: 1 / -1;
+    }
+
+    .details-content {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      align-items: start;
+    }
+
+    .details img {
+      width: 100%;
+      height: auto;
+      max-height: 300px;
+      object-fit: contain;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    }
+
+    .details table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    .details th,
+    .details td {
+      padding: 0.5rem 0;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .details th {
+      color: var(--text);
+      width: 40%;
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 1.25rem;
+      }
+
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>フォルダ平均色を色度図にプロット</h1>
+    <p>画像フォルダごとアップロードすると、各画像の平均色を求め、CIE 1931 xy 色度図に散布します。プロットには縦 300px まで圧縮した画像を用いるため、軽量かつ高速に解析できます。</p>
+  </header>
+
+  <main>
+    <section class="card controls">
+      <h2>フォルダまたは画像を選択</h2>
+      <p class="hint">フォルダ単位で読み込むには Chrome / Edge / Safari などの最新ブラウザをご利用ください。スマホでは複数の画像ファイルを個別に選択してください。</p>
+      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <label class="file-input">
+          <span>フォルダを選択</span>
+          <input id="folderInput" type="file" webkitdirectory directory multiple accept="image/*" />
+        </label>
+        <label class="file-input">
+          <span>複数画像を選択</span>
+          <input id="filesInput" type="file" multiple accept="image/*,.jpg,.jpeg,.png,.gif,.bmp,.webp" />
+        </label>
+      </div>
+      <div id="status" class="status-text">画像フォルダまたは複数画像を選択してください。</div>
+    </section>
+
+    <section class="card plot" aria-live="polite">
+      <div class="plot-head">
+        <h2>CIE 1931 xy 色度図</h2>
+        <div style="display: flex; gap: 0.75rem; align-items: center;">
+          <div class="zoom-controls">
+            <button id="zoomOutBtn" class="zoom-btn" type="button" title="ズームアウト">−</button>
+            <span id="zoomLevel" class="zoom-level">100%</span>
+            <button id="zoomInBtn" class="zoom-btn" type="button" title="ズームイン">+</button>
+          </div>
+          <button id="resetBtn" class="reset" type="button" disabled>リセット</button>
+        </div>
+      </div>
+      <div id="plotWrapper" class="plot-wrapper">
+        <canvas id="chromaticityCanvas" width="620" height="620" role="img" aria-label="平均色をプロットした色度図"></canvas>
+      </div>
+      <p class="hint">色度図上のミニプレビューをタップ/クリック、またはホイール/ピンチでズームできます。ドラッグでパンします。</p>
+    </section>
+
+    <section id="detailPanel" class="card details" hidden>
+      <h2>詳細情報</h2>
+      <div id="detailContent" class="details-content">
+        <p>色度図上のミニプレビューをタップしてください。</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MAX_SAMPLE_HEIGHT = 300;
+    const MAX_PLOT_THUMB = 50;
+    const PLOT_PADDING = 50;
+    const XY_MAX = { x: 0.8, y: 0.9 };
+    const folderInput = document.getElementById('folderInput');
+    const filesInput = document.getElementById('filesInput');
+    const statusEl = document.getElementById('status');
+    const canvas = document.getElementById('chromaticityCanvas');
+    const ctx = canvas.getContext('2d');
+    const plotWrapper = document.getElementById('plotWrapper');
+    const resetBtn = document.getElementById('resetBtn');
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
+    const zoomLevelEl = document.getElementById('zoomLevel');
+    const detailPanel = document.getElementById('detailPanel');
+    const detailContent = document.getElementById('detailContent');
+
+    const workerCanvas = document.createElement('canvas');
+    const workerCtx = workerCanvas.getContext('2d');
+
+    let samples = [];
+    let pointMap = [];
+    let scale = 1;
+    let translateX = 0;
+    let translateY = 0;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let lastTouchDistance = 0;
+
+    folderInput.addEventListener('change', (event) => {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) {
+        statusEl.textContent = '画像フォルダを選択してください。';
+        return;
+      }
+      analyzeFiles(files);
+    });
+
+    filesInput.addEventListener('change', (event) => {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) {
+        statusEl.textContent = '画像ファイルを選択してください。';
+        return;
+      }
+      analyzeFiles(files);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      releaseSamples();
+      samples = [];
+      pointMap = [];
+      resetZoomPan();
+      drawPlot();
+      statusEl.textContent = 'リセットしました。別のフォルダを選んでください。';
+      resetBtn.disabled = true;
+      detailPanel.hidden = true;
+      detailContent.innerHTML = '<p>色度図上のミニプレビューをタップしてください。</p>';
+    });
+
+    zoomInBtn.addEventListener('click', () => {
+      zoom(1.25);
+    });
+
+    zoomOutBtn.addEventListener('click', () => {
+      zoom(0.8);
+    });
+
+    canvas.addEventListener('click', (event) => {
+      if (isDragging || !pointMap.length) return;
+      const canvasCoords = getCanvasCoordinates(event.clientX, event.clientY);
+      if (!canvasCoords) return;
+      const hit = pointMap.find((point) => (
+        canvasCoords.x >= point.x &&
+        canvasCoords.x <= point.x + point.width &&
+        canvasCoords.y >= point.y &&
+        canvasCoords.y <= point.y + point.height
+      ));
+      if (hit) {
+        showDetails(hit.sample);
+      }
+    });
+
+    plotWrapper.addEventListener('mousedown', (event) => {
+      isDragging = true;
+      dragStartX = event.clientX - translateX;
+      dragStartY = event.clientY - translateY;
+    });
+
+    plotWrapper.addEventListener('mousemove', (event) => {
+      if (!isDragging) return;
+      translateX = event.clientX - dragStartX;
+      translateY = event.clientY - dragStartY;
+      applyTransform();
+    });
+
+    plotWrapper.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+
+    plotWrapper.addEventListener('mouseleave', () => {
+      isDragging = false;
+    });
+
+    plotWrapper.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      const delta = event.deltaY > 0 ? 0.9 : 1.1;
+      zoom(delta, event.clientX, event.clientY);
+    }, { passive: false });
+
+    plotWrapper.addEventListener('touchstart', (event) => {
+      if (event.touches.length === 1) {
+        isDragging = true;
+        const touch = event.touches[0];
+        dragStartX = touch.clientX - translateX;
+        dragStartY = touch.clientY - translateY;
+      } else if (event.touches.length === 2) {
+        isDragging = false;
+        const distance = getTouchDistance(event.touches);
+        lastTouchDistance = distance;
+      }
+    });
+
+    plotWrapper.addEventListener('touchmove', (event) => {
+      event.preventDefault();
+      if (event.touches.length === 1 && isDragging) {
+        const touch = event.touches[0];
+        translateX = touch.clientX - dragStartX;
+        translateY = touch.clientY - dragStartY;
+        applyTransform();
+      } else if (event.touches.length === 2) {
+        const distance = getTouchDistance(event.touches);
+        if (lastTouchDistance > 0) {
+          const delta = distance / lastTouchDistance;
+          const midX = (event.touches[0].clientX + event.touches[1].clientX) / 2;
+          const midY = (event.touches[0].clientY + event.touches[1].clientY) / 2;
+          zoom(delta, midX, midY);
+        }
+        lastTouchDistance = distance;
+      }
+    }, { passive: false });
+
+    plotWrapper.addEventListener('touchend', () => {
+      isDragging = false;
+      lastTouchDistance = 0;
+    });
+
+    async function analyzeFiles(files) {
+      console.log('Total files received:', files.length);
+      const imageFiles = files.filter((file) => {
+        const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|gif|bmp|webp)$/i.test(file.name);
+        console.log(`File: ${file.name}, type: ${file.type}, isImage: ${isImage}`);
+        return isImage;
+      });
+      
+      console.log('Image files found:', imageFiles.length);
+      if (!imageFiles.length) {
+        statusEl.textContent = '画像ファイルが見つかりませんでした。';
+        return;
+      }
+
+      statusEl.textContent = `${imageFiles.length} 枚の画像を解析中...`;
+      releaseSamples();
+      samples = [];
+      pointMap = [];
+      detailPanel.hidden = true;
+      resetBtn.disabled = true;
+
+      let successCount = 0;
+      let failCount = 0;
+
+      for (let i = 0; i < imageFiles.length; i += 1) {
+        const file = imageFiles[i];
+        try {
+          console.log(`Analyzing file ${i + 1}/${imageFiles.length}: ${file.name}`);
+          const sample = await analyzeSingleFile(file);
+          samples.push(sample);
+          successCount++;
+          
+          if (i % 5 === 0 || i === imageFiles.length - 1) {
+            drawPlot(samples);
+          }
+          
+          statusEl.textContent = `${i + 1}/${imageFiles.length} 枚を処理中... (成功: ${successCount}, 失敗: ${failCount})`;
+          
+          if (i < imageFiles.length - 1 && i % 10 === 9) {
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+        } catch (error) {
+          failCount++;
+          console.error('解析失敗:', file.name, error);
+        }
+      }
+
+      if (samples.length) {
+        drawPlot(samples);
+        statusEl.textContent = `完了: ${samples.length} 枚の平均色をプロットしました。${failCount > 0 ? `(${failCount}枚失敗)` : ''}`;
+        resetBtn.disabled = false;
+      } else {
+        statusEl.textContent = `平均色を算出できませんでした。${imageFiles.length}個のファイルを処理しましたが、すべて失敗しました。コンソールを確認してください。`;
+        console.error('All files failed. Check if images are valid and browser supports required features.');
+      }
+    }
+
+    async function analyzeSingleFile(file) {
+      try {
+        const { img, previewUrl, cleanup } = await loadImageSource(file);
+
+        const scale = Math.min(1, MAX_SAMPLE_HEIGHT / img.height);
+        const sampleWidth = Math.max(1, Math.round(img.width * scale));
+        const sampleHeight = Math.max(1, Math.round(img.height * scale));
+
+        workerCanvas.width = sampleWidth;
+        workerCanvas.height = sampleHeight;
+        workerCtx.clearRect(0, 0, sampleWidth, sampleHeight);
+        workerCtx.drawImage(img, 0, 0, sampleWidth, sampleHeight);
+
+        const { data } = workerCtx.getImageData(0, 0, sampleWidth, sampleHeight);
+        const pixelCount = sampleWidth * sampleHeight;
+        let sumR = 0;
+        let sumG = 0;
+        let sumB = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          sumR += data[i];
+          sumG += data[i + 1];
+          sumB += data[i + 2];
+        }
+
+        const avg = {
+          r: sumR / pixelCount,
+          g: sumG / pixelCount,
+          b: sumB / pixelCount,
+        };
+
+        const xy = rgbToChromaticity(avg);
+        const hex = rgbToHex(avg);
+        const plotThumb = createPlotThumbnail(sampleWidth, sampleHeight);
+
+        return {
+          id: generateId(),
+          fileName: file.webkitRelativePath || file.name,
+          size: file.size,
+          previewUrl,
+          cleanup,
+          width: img.width,
+          height: img.height,
+          sampleWidth,
+          sampleHeight,
+          plotThumb,
+          avg,
+          hex,
+          xy,
+        };
+      } catch (error) {
+        console.error('analyzeSingleFile error for', file.name, ':', error);
+        throw error;
+      }
+    }
+
+    function createPlotThumbnail(sourceWidth, sourceHeight) {
+      const longestSide = Math.max(sourceWidth, sourceHeight);
+      const thumbScale = Math.min(1, MAX_PLOT_THUMB / longestSide);
+      const thumbWidth = Math.max(1, Math.round(sourceWidth * thumbScale));
+      const thumbHeight = Math.max(1, Math.round(sourceHeight * thumbScale));
+      const thumbCanvas = document.createElement('canvas');
+      thumbCanvas.width = thumbWidth;
+      thumbCanvas.height = thumbHeight;
+      const thumbCtx = thumbCanvas.getContext('2d');
+      thumbCtx.drawImage(
+        workerCanvas,
+        0,
+        0,
+        sourceWidth,
+        sourceHeight,
+        0,
+        0,
+        thumbWidth,
+        thumbHeight
+      );
+      return thumbCanvas;
+    }
+
+    function drawPlot(data = []) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(translateX, translateY);
+      drawChromaticityGrid();
+      if (data.length) {
+        pointMap = [];
+        data.forEach((sample) => {
+          if (!sample.plotThumb) return;
+          const { x, y } = xyToCanvas(sample.xy, scale);
+          const hitBox = drawThumbnail(sample, x, y);
+          if (hitBox) {
+            pointMap.push(hitBox);
+          }
+        });
+      }
+      ctx.restore();
+    }
+
+    function drawChromaticityGrid() {
+      const plotWidth = (canvas.width - PLOT_PADDING * 2) * scale;
+      const plotHeight = (canvas.height - PLOT_PADDING * 2) * scale;
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      const left = centerX - plotWidth / 2;
+      const top = centerY - plotHeight / 2;
+      const right = centerX + plotWidth / 2;
+      const bottom = centerY + plotHeight / 2;
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= XY_MAX.x; x += 0.1) {
+        const posX = left + (x / XY_MAX.x) * plotWidth;
+        ctx.beginPath();
+        ctx.moveTo(posX, top);
+        ctx.lineTo(posX, bottom);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= XY_MAX.y; y += 0.1) {
+        const posY = bottom - (y / XY_MAX.y) * plotHeight;
+        ctx.beginPath();
+        ctx.moveTo(left, posY);
+        ctx.lineTo(right, posY);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(left, top, plotWidth, plotHeight);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '14px/1.4 "Segoe UI", sans-serif';
+      ctx.fillText('x', right, bottom + 24);
+      ctx.fillText('y', left - 24, top);
+    }
+
+    function drawThumbnail(sample, centerX, centerY) {
+      const thumb = sample.plotThumb;
+      const width = thumb.width;
+      const height = thumb.height;
+      const originX = centerX - width / 2;
+      const originY = centerY - height / 2;
+
+      ctx.drawImage(thumb, originX, originY, width, height);
+
+      ctx.save();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = sample.hex;
+      roundedRect(ctx, originX - 1, originY - 1, width + 2, height + 2, 8);
+      ctx.stroke();
+      ctx.restore();
+
+      return {
+        sample,
+        x: originX - 1,
+        y: originY - 1,
+        width: width + 2,
+        height: height + 2,
+      };
+    }
+
+    function roundedRect(context, x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      context.beginPath();
+      context.moveTo(x + r, y);
+      context.lineTo(x + width - r, y);
+      context.quadraticCurveTo(x + width, y, x + width, y + r);
+      context.lineTo(x + width, y + height - r);
+      context.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+      context.lineTo(x + r, y + height);
+      context.quadraticCurveTo(x, y + height, x, y + height - r);
+      context.lineTo(x, y + r);
+      context.quadraticCurveTo(x, y, x + r, y);
+      context.closePath();
+    }
+
+    function xyToCanvas({ x, y }, zoomScale = 1) {
+      const padding = PLOT_PADDING;
+      const plotWidth = (canvas.width - padding * 2) * zoomScale;
+      const plotHeight = (canvas.height - padding * 2) * zoomScale;
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      const relX = (Math.min(x, XY_MAX.x) / XY_MAX.x - 0.5) * plotWidth;
+      const relY = ((1 - Math.min(y, XY_MAX.y) / XY_MAX.y) - 0.5) * plotHeight;
+      return { x: centerX + relX, y: centerY + relY };
+    }
+
+    function rgbToChromaticity({ r, g, b }) {
+      const R = srgbToLinear(r / 255);
+      const G = srgbToLinear(g / 255);
+      const B = srgbToLinear(b / 255);
+
+      const X = 0.4124564 * R + 0.3575761 * G + 0.1804375 * B;
+      const Y = 0.2126729 * R + 0.7151522 * G + 0.072175 * B;
+      const Z = 0.0193339 * R + 0.119192 * G + 0.9503041 * B;
+      const sum = X + Y + Z;
+
+      if (sum === 0) return { x: 0, y: 0 };
+      return { x: X / sum, y: Y / sum };
+    }
+
+    function srgbToLinear(value) {
+      return value <= 0.04045
+        ? value / 12.92
+        : Math.pow((value + 0.055) / 1.055, 2.4);
+    }
+
+    function rgbToHex({ r, g, b }) {
+      return [r, g, b]
+        .map((value) => Math.round(value).toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase()
+        .replace(/^/, '#');
+    }
+
+    function showDetails(sample) {
+      detailPanel.hidden = false;
+      detailContent.innerHTML = `
+        <div>
+          <img src="${sample.previewUrl}" alt="${sample.fileName} の詳細プレビュー" style="max-height:${MAX_SAMPLE_HEIGHT}px" />
+          <div class="swatch" style="background:${sample.hex}; margin-top:0.75rem;"></div>
+        </div>
+        <table>
+          <tr><th>ファイル</th><td>${sample.fileName}</td></tr>
+          <tr><th>サイズ</th><td>${formatBytes(sample.size)}</td></tr>
+          <tr><th>元解像度</th><td>${sample.width}×${sample.height}px</td></tr>
+          <tr><th>解析解像度</th><td>${sample.sampleWidth}×${sample.sampleHeight}px</td></tr>
+          <tr><th>平均色</th><td>${sample.hex}</td></tr>
+          <tr><th>色度 (x,y)</th><td>${sample.xy.x.toFixed(5)}, ${sample.xy.y.toFixed(5)}</td></tr>
+        </table>
+      `;
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      const kb = bytes / 1024;
+      if (kb < 1024) return `${kb.toFixed(1)} KB`;
+      const mb = kb / 1024;
+      return `${mb.toFixed(2)} MB`;
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    async function loadImageSource(file) {
+      const canUseObjectUrl = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
+      if (canUseObjectUrl) {
+        let objectUrl;
+        try {
+          objectUrl = URL.createObjectURL(file);
+          const img = await loadImage(objectUrl);
+          return {
+            img,
+            previewUrl: objectUrl,
+            cleanup: () => URL.revokeObjectURL(objectUrl),
+          };
+        } catch (error) {
+          if (objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+          }
+          console.warn('Object URL failed, falling back to FileReader', error);
+        }
+      }
+
+      const dataUrl = await fileToDataUrl(file);
+      const img = await loadImage(dataUrl);
+      return { img, previewUrl: dataUrl, cleanup: null };
+    }
+
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('ファイルの読み込みに失敗しました。'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function generateId() {
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+      }
+      return `sample-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function releaseSamples() {
+      if (!samples.length) return;
+      samples.forEach((sample) => {
+        if (typeof sample?.cleanup === 'function') {
+          try {
+            sample.cleanup();
+          } catch (error) {
+            console.warn('Failed to release sample resource', error);
+          }
+        }
+      });
+    }
+
+    function zoom(delta, centerX, centerY) {
+      const oldScale = scale;
+      scale = Math.max(0.5, Math.min(20, scale * delta));
+      
+      if (centerX !== undefined && centerY !== undefined) {
+        const rect = canvas.getBoundingClientRect();
+        const canvasX = ((centerX - rect.left) / rect.width) * canvas.width;
+        const canvasY = ((centerY - rect.top) / rect.height) * canvas.height;
+        
+        const worldX = (canvasX - translateX) / oldScale;
+        const worldY = (canvasY - translateY) / oldScale;
+        
+        translateX = canvasX - worldX * scale;
+        translateY = canvasY - worldY * scale;
+      }
+      
+      drawPlot(samples);
+      updateZoomUI();
+    }
+
+    function applyTransform() {
+      drawPlot(samples);
+    }
+
+    function updateZoomUI() {
+      zoomLevelEl.textContent = `${Math.round(scale * 100)}%`;
+      zoomInBtn.disabled = scale >= 20;
+      zoomOutBtn.disabled = scale <= 0.5;
+    }
+
+    function resetZoomPan() {
+      scale = 1;
+      translateX = 0;
+      translateY = 0;
+      drawPlot(samples);
+      updateZoomUI();
+    }
+
+    function getCanvasCoordinates(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const canvasX = ((clientX - rect.left) / rect.width) * canvas.width;
+      const canvasY = ((clientY - rect.top) / rect.height) * canvas.height;
+      const x = canvasX - translateX;
+      const y = canvasY - translateY;
+      return { x, y };
+    }
+
+    function getTouchDistance(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    drawPlot();
+    updateZoomUI();
+    window.addEventListener('beforeunload', releaseSamples);
+  </script>
+</body>
+</html>
