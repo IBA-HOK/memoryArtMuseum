@@ -86,11 +86,64 @@
       // pointer drag start from swatches
       sw.addEventListener('pointerdown', (e)=>{
         if (!e.isPrimary) return;
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const shapeSpec = {type,size,color};
+        if (e.pointerType === 'mouse'){
+          if (e.button !== 0) return;
+          e.preventDefault();
+          startDragFromSwatch(e, shapeSpec);
+          return;
+        }
+        if (e.pointerType === 'touch' || e.pointerType === 'pen'){
+          initiateDirectionalDrag(e, shapeSpec);
+          return;
+        }
         e.preventDefault();
-        startDragFromSwatch(e, {type,size,color});
+        startDragFromSwatch(e, shapeSpec);
       });
     }
+  }
+
+  function initiateDirectionalDrag(initialEvent, shapeSpec){
+    const pointerId = initialEvent.pointerId;
+    const startX = initialEvent.clientX;
+    const startY = initialEvent.clientY;
+    let resolved = false;
+
+    const move = (evt)=>{
+      if (evt.pointerId !== pointerId || resolved) return;
+      const dx = evt.clientX - startX;
+      const dy = evt.clientY - startY;
+      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      if (Math.abs(dy) >= Math.abs(dx)){
+        resolved = true;
+        cleanup();
+        evt.preventDefault();
+        startDragFromSwatch(evt, shapeSpec);
+      } else {
+        resolved = true;
+        cleanup();
+      }
+    };
+
+    const up = (evt)=>{
+      if (evt.pointerId !== pointerId) return;
+      cleanup();
+    };
+
+    const cancel = (evt)=>{
+      if (evt.pointerId !== pointerId) return;
+      cleanup();
+    };
+
+    function cleanup(){
+      document.removeEventListener('pointermove', move, true);
+      document.removeEventListener('pointerup', up, true);
+      document.removeEventListener('pointercancel', cancel, true);
+    }
+
+    document.addEventListener('pointermove', move, true);
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', cancel, true);
   }
 
   // create helper element that follows pointer
