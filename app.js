@@ -323,15 +323,12 @@
     const shp = state.placed.find(s=>s.id === state.selectedId);
     if(!shp) return;
     // resize from center: compute center then set new width/height and adjust x/y so center stays
-    const rect = canvasEl.getBoundingClientRect();
     const cx = shp.x + shp.w/2;
     const cy = shp.y + shp.h/2;
     const newW = val; const newH = val;
     let newX = cx - newW/2;
     let newY = cy - newH/2;
-    // clamp within canvas
-    newX = Math.max(0, Math.min(rect.width - newW, newX));
-    newY = Math.max(0, Math.min(rect.height - newH, newY));
+    // keep center steady even if the shape overflows the canvas bounds
     shp.w = newW; shp.h = newH; shp.x = newX; shp.y = newY;
     // update DOM element
     const el = canvasEl.querySelector(`.placed-shape[data-id="${shp.id}"]`);
